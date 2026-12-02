@@ -1,0 +1,42 @@
+site:
+  base_url: "https://example.invalid"
+  roots:
+    - "/forecast_40_days/"
+    - "/forecast_40_days_2th/"
+    - "/forecast_40_days_3th/"
+    - "/forecast_40_days_excel_3th/"
+    - "/cloud_img/"
+  timeout_sec: 60
+
+sync:
+  raw_root: "teamA/outputs/raw_site"
+  manifest_dir: "teamA/outputs/manifest"
+  sync_dir: "teamA/outputs/sync"
+  max_files: 200000
+  max_depth: 50
+  allowed_ext:
+    - ".nc"
+    - ".xlsx"
+    - ".xls"
+    - ".png"
+    - ".jpg"
+    - ".jpeg"
+    - ".webp"
+    - ".gif"
+    - ".txt"
+    - ".html"
+    - ".csv"
+    - ".json"
+    - ".zip"
+    - ".pdf"
+
+  # 是否检测“同名但远端更新”的文件：
+  # - false：只保证“缺失补全”（最快，适合你现在场景）
+  # - true：会对已存在的文件额外做 HEAD 校验 size/mtime（慢一些）
+  check_outdated_via_head: false
+
+  # 交互：命令行询问
+  confirm_before_download: true
+
+logging:
+  progress_every: 50

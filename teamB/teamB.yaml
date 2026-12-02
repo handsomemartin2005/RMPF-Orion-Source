@@ -1,0 +1,46 @@
+run:
+  name: "teamB_jiaozuo"
+  out_root: "teamB/outputs"
+  log_file: "teamB/logs/teamB_jiaozuo.log"
+  workflow_db: "teamB/outputs/workflow.db"
+
+input:
+  xlsx_path: "dataset/总表终版.xlsx"
+  sheet_power_daily: "日算日核数据20251013"
+  region_power_name: "焦作"
+  city_weather_name: "焦作市"
+  sheets_weather:
+    city_hourly: "焦作市_jaozuo_city_weather-平均值"
+    qdl_hourly: "焦作市_jaozuo_qdl_3th-平均值"
+    second_daily: "焦作市_气象二阶指标_预测-平均值"
+    third_daily: "焦作市_焦作市三期指标-平均值"
+
+pipeline:
+  window:
+    K: 30
+    O: 7
+    tau_quantile: 0.90
+
+  correlation:
+    weak_corr_th: 0.10
+    method_primary: "pearson"
+    method_secondary: "spearman"
+
+  impute:
+    enable: true
+    treat_zero_as_missing: true
+    trend_window: 7
+    max_gap_days: 7
+    min_missing_segment_len: 3
+    spike_mad_k: 8.0
+    winsor_mad_c: 6.0
+
+report:
+  use_llm_agent: true
+  model_provider: "openai"
+  model_id: "gpt-4o"
+
+outputs:
+  save_parquet: true
+  save_csv: true
+  save_figs: true

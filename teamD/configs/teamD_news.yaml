@@ -1,0 +1,18 @@
+run:
+  name: "teamD_news_events"
+  log_dir: "teamD/logs"
+
+input:
+  raw_txt_dir: "dataset/news"
+  region_default: "焦作"
+
+output:
+  events_jsonl: "teamD/outputs/events_llm/events.jsonl"
+  window_text_csv: "teamD/outputs/aurora_inputs/text_desc/window_text.csv"
+
+llm:
+  provider: "openai"
+  model_id: "gpt-4o-mini"
+  max_events_per_day: 4
+  chunk_chars: 3500
+  force_rerun: false

@@ -1,0 +1,291 @@
+\section{Experiments}
+
+\subsection{数据分析}
+
+本文以居民、农业与代理工商业三类代理购电日负荷序列作为主要预测对象。虽然三类负荷来自同一地区和相同业务框架，但其需求形成机制并不一致：居民负荷更容易受到季节转换、极端气温和节假日生活节奏影响；农业负荷与农事周期、灌溉需求及天气条件关系更紧密；代理工商业负荷则更多反映工作日生产经营安排、产业活动强度以及突发扰动。因此，后续建模不能简单假设三类序列服从相同的波动规律，而需要在统一预测框架下保留不同场景的负荷异质性。
+
+在数据质量方面，原始序列存在异常尖峰、局部缺失和短时噪声。其中共识别出 894 次高斯型尖峰异常，以及 1 段长时间连续缺失区间；该连续缺失主要出现在代理工商业负荷序列的前期观测阶段。窗口质量评估结果显示，鲁棒权重均值为 0.9804，标准差为 0.0721，最小值为 0.3969，说明绝大多数样本窗口质量较高，仅少量窗口受到明显异常扰动。基于此，本文不直接删除异常样本，而是在模型训练中采用窗口降权策略，以降低异常观测对参数学习的影响，同时尽量保留业务负荷序列中的真实波动信息。
+
+考虑到三类负荷的量级差异较大，若直接绘制在同一坐标轴中，农业和代理工商业序列会被居民负荷的高量级压缩，难以观察各自的波动结构。因此，本文采用分场景独立纵轴展示三类负荷的时序变化，并叠加 30 日滚动均值以刻画中短期趋势，如图~\ref{fig:load_time_patterns_faceted} 所示。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figure/load_time_patterns_faceted.png}
+    \caption{三类代理购电负荷序列的分场景时序变化与滚动趋势}
+    \label{fig:load_time_patterns_faceted}
+\end{figure}
+
+从图~\ref{fig:load_time_patterns_faceted} 可以看出，居民负荷整体水平最高，样本期内均值为 1046.5，95\% 分位数为 1880.9，呈现较明显的季节性峰谷变化。其负荷水平在 2018--2019 年相对较高，2020--2022 年有所回落，2023 年后逐步抬升，并在 2025 年出现更高的峰值区间。农业负荷的绝对水平最低，均值为 133.6，但变异系数达到 0.66，说明其相对波动强于居民负荷；该序列在 2020--2022 年处于低位，2024--2025 年明显上行，且局部尖峰较多，反映出农业生产周期和天气条件可能带来的阶段性集中用电。代理工商业负荷的有效观测主要从 2023 年 7 月 4 日开始，处理后的均值为 875.5，变异系数为 0.17；该序列整体水平介于居民与农业之间，但仍存在短时下探和阶段性抬升，说明其变化更多受生产经营节奏和局部事件扰动影响。需要说明的是，样本期截至 2025 年 10 月 11 日，因此 2025 年相关统计反映的是年内阶段性特征。
+
+进一步从年度尺度考察负荷水平与波动强度，图~\ref{fig:load_annual_mean_volatility} 给出了各场景年均日电量及年内变异系数。居民负荷年均水平在 2020 年明显下降，随后呈恢复性上升；农业负荷在 2020--2022 年低位运行，2024 年以后抬升更为显著；代理工商业负荷由于前期连续缺失，仅对 2023 年以后进行年度比较，其年均水平整体较稳定，但 2025 年阶段性波动增强。该结果说明，不同场景不仅负荷量级不同，低谷出现时间、恢复节奏和波动强度也存在差异。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figure/load_annual_mean_volatility.png}
+    \caption{三类代理购电负荷的年度均值与年内波动强度}
+    \label{fig:load_annual_mean_volatility}
+\end{figure}
+
+为进一步观察季节性结构，图~\ref{fig:load_monthly_seasonality_violin_box} 给出了三类负荷按月份分组的分布情况。图中半小提琴区域刻画月内负荷密度，右侧箱体摘要显示中位数、四分位区间以及主要波动范围，因此不再单独绘制传统箱线图。居民负荷呈现夏季与冬季相对较高的双峰特征，符合居民侧制冷和采暖相关用电需求；农业负荷在 6--8 月的离散程度更高，显示夏季农事活动和天气扰动可能共同放大负荷波动；代理工商业负荷在 7--8 月及 12 月附近相对较高，但由于该场景有效样本期较短，相关季节性结论仍需结合后续预测误差分析谨慎解释。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figure/load_monthly_seasonality_box.png}
+    \caption{三类代理购电负荷的月度分布特征（半小提琴--箱体组合图）}
+    \label{fig:load_monthly_seasonality_violin_box}
+\end{figure}
+
+综合上述结果，三类代理购电负荷在量级、季节性、长期趋势和异常扰动方面均表现出明显差异。居民负荷具有较强的周期性和高峰季节集中性，农业负荷虽然绝对水平较低但相对波动更强，代理工商业负荷则受数据可得性和生产经营扰动影响更明显。因此，后续实验不仅需要报告整体预测表现，也有必要分行业比较模型精度和鲁棒性，以检验模型是否能够同时适应不同代理购电场景下的异质性负荷变化。
+
+\subsection{预测分析}
+
+\subsubsection{实验设置}
+
+本文以某地区代理购电负荷预测为研究对象，构建了由时序数值、图像与文本组成的多源数据体系。负荷标签样本时间范围为 2018 年 1 月 1 日至 2025 年 10 月 11 日，在日尺度对齐后共得到 2841 个有效时间点。时序模态包含居民、农业和代理工商业三类负荷曲线，以及 29 项气象变量；视觉模态和文本模态作为外部辅助信息，分别由气象云图和天气、政策及社会事件文本构成，并在存在日期匹配时与时序窗口对齐。
+
+表~\ref{tab:overall_performance} 报告稳定历史输出中的滚动一步预测结果；输入窗口由验证集按场景确定，农业和代理工商业采用 7 日窗口，居民采用 14 日窗口。其余对比与消融实验均按时间顺序划分训练集和测试集：每个目标的最新 20\% 有效观测作为测试集（不少于 120 个点），训练仅使用测试起点之前的数据，且不根据测试标签调参。P10--P90 区间由模型多样本输出的经验分位数构造，用于表征短期预测不确定性。
+
+为保证实验过程的可复现性，深度模型训练基于 Python 3.13 和 CUDA 13.0 环境实现，采用 AdamW 优化器，初始学习率设为 $2\times10^{-5}$，批大小设为 16，训练轮数设为 150。对比实验覆盖基础统计预测、传统机器学习预测和近年深度时间序列预测三类参考方法；消融实验重点围绕 TCRG、文本与图像模态、完整多模态输入以及输出误差修正头等内部组件展开。
+
+\subsubsection{整体预测表现}
+
+为从整体上评估所提模型在不同代理购电场景下的适用性，本文首先汇总农业、居民和代理工商业三类负荷的一步预测结果。该部分主要回答模型是否能够在三类异质负荷场景中保持稳定预测能力，后续再结合重点行业场景进一步分析误差来源和短期应用表现。图~\ref{fig:overall_fit_by_scenario} 给出了三类场景近一年内的真实负荷与一步预测结果。可以看出，模型能够较好跟踪主要变化趋势，并在多数平稳区间保持较小偏差；但在农业负荷的尖峰变化和居民负荷的高峰回落阶段，预测曲线存在一定滞后或平滑现象，这也是 RMSE 高于 MAE 的主要原因。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\linewidth]{figure/paper_fig_overall_fit_by_scenario.png}
+    \caption{三类代理购电场景下一步预测结果对比}
+    \label{fig:overall_fit_by_scenario}
+\end{figure}
+
+表~\ref{tab:overall_performance} 汇总了三类场景在滚动一步预测口径下的整体预测误差。模型在三类场景下的平均 MAE、RMSE 和 MAPE 分别为 71.27、107.37 和 10.89\%，说明该方法整体上具备较好的跨场景预测能力。
+
+\begin{table}[htbp]
+  \centering
+  \caption{不同代理购电场景下模型预测性能汇总}
+  \label{tab:overall_performance}
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    场景 & 评价点数 & MAE & RMSE & MAPE(\%) \\
+    \midrule
+    农业 & 2813 & 17.38 & 32.97 & 12.19 \\
+    居民 & 2806 & 138.68 & 211.39 & 13.31 \\
+    代理工商业 & 831 & 57.74 & 77.76 & 7.17 \\
+    平均值 & -- & 71.27 & 107.37 & 10.89 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+从分场景结果看，农业负荷的 MAE 和 RMSE 最低，但其 MAPE 为 12.19\%，说明农业负荷虽然绝对误差较小，但受自身负荷规模较低和阶段性尖峰影响，相对误差仍较明显。居民负荷的 MAE 和 RMSE 最高，主要与其负荷规模大、季节峰值突出以及局部快速回落有关；其 MAPE 为 13.31\%，表明在高波动场景下仍存在进一步提升空间。代理工商业负荷的 MAPE 最低，为 7.17\%，说明模型对该场景的相对误差控制较好，但该序列有效观测期较短，且前期存在连续缺失，因此仍需进一步结合行业特征、局部拟合形态和短期预测区间分析其结果可信度。
+
+总体来看，所提模型在三类代理购电场景下均具有可接受的预测精度，但误差结构并不相同：居民负荷主要体现为高峰期绝对误差偏大，农业负荷主要体现为相对误差和尖峰跟踪难度较高，代理工商业负荷则同时受到有效样本期和局部扰动的影响。为使这一差异在相同证据边界下得到完整呈现，以下按“行业特征与气象响应--局部误差诊断--短期预测应用”三个维度，对农业、居民和代理工商业负荷依次进行分析。
+
+\subsubsection{三行业特征与气象响应}
+
+表~\ref{tab:sector_characteristics} 汇总了三个行业的季节或业务波动特征，以及从冻结相关性结果中直接读取的最强正、负 Pearson 相关系数。相关性仅描述变量随负荷变化的统计关联，不构成因果解释。
+
+\begin{table*}[t]
+  \centering
+  \caption{三行业负荷特征与主要气象相关性汇总}
+  \label{tab:sector_characteristics}
+  \small
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    行业 & 主要季节或业务波动特征 & 最强正相关气象变量 & 最强负相关气象变量 \\
+    \midrule
+    \mbox{农业} & 6--8 月整体水平较高，波动幅度增大 & \mbox{temp\_max} (0.217)，\mbox{temp\_min} (0.215) & \mbox{pres\_mean} (-0.376)，\mbox{evap\_sum} (-0.199) \\
+    \mbox{居民} & 夏冬双峰明显，冬季水平较高，低温期波动更显著 & \mbox{wind\_mean} (0.389) & \mbox{temp\_min} (-0.681)，\mbox{feels\_mean} (-0.557) \\
+    \mbox{代理工商业} & 阶段性业务波动较明显，局部扰动更突出 & \mbox{rad\_sum} (0.286)，\mbox{sun\_sum} (0.227) & \mbox{wind\_mean} (-0.431)，\mbox{precip\_sum} (-0.372) \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\paragraph{农业.} 图~\ref{fig:sector_weather_correlation} 的农业子图显示，农业负荷在 6--8 月的较高水平和增大的波动幅度，与温度相关变量的正关联相伴出现：temp\_max 和 temp\_min 的 Pearson 系数分别为 0.217 和 0.215。相对地，pres\_mean (-0.376) 与 evap\_sum (-0.199) 呈现最强的负关联。该组结果刻画了农业负荷与气象条件共同变化的统计轮廓，可为识别季节性高负荷阶段提供参考；这些相关性不应被解读为单一气象变量对负荷的因果作用。
+
+\paragraph{居民.} 居民负荷呈现夏冬双峰及冬季整体水平较高的形态，低温阶段的波动更为明显。图~\ref{fig:sector_weather_correlation} 表明，wind\_mean 与居民负荷的正相关系数为 0.389，而 temp\_min (-0.681) 和 feels\_mean (-0.557) 是绝对值最大的负相关变量。因而，居民场景中温度与体感条件的伴随变化比单一日照变量更突出；该比较仅反映 Pearson 相关关系，不能据此推断气象变量直接造成负荷变化。
+
+\paragraph{代理工商业.} 代理工商业负荷具有更明显的阶段性业务波动，图~\ref{fig:sector_weather_correlation} 中 rad\_sum (0.286) 与 sun\_sum (0.227) 对应最强的正相关，wind\_mean (-0.431) 与 precip\_sum (-0.372) 对应最强的负相关。与农业和居民不同，这些关联与经营节奏和局部业务扰动叠加出现，提示气象相关模式需要在具体运营背景下审慎解读。图中系数用于描述同步变化的方向和强度，并不表明任何气象因素具有因果影响。
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/paper_fig_sector_weather_correlation.pdf}
+    \caption{农业、居民与代理工商业负荷的主要气象变量 Pearson 相关性。相关性表示统计关联，不代表因果关系。}
+    \label{fig:sector_weather_correlation}
+\end{figure*}
+
+\subsubsection{三行业局部误差诊断}
+
+\paragraph{农业.} 图~\ref{fig:recent_fit_by_scenario} 的农业子图给出最近 120 个共同有效日期上的真实值与冻结一步预测。农业负荷的季节性尖峰及其后的快速转折在该窗口中较为醒目，预测曲线总体跟随主趋势，但在峰顶和转折附近保留了一定平滑性。该局部形态说明，对农业场景而言，既要关注高负荷阶段的峰值位置，也要关注由上升转为回落时的跟踪节奏；该图用于诊断时间序列形态，不增加新的性能指标。
+
+\paragraph{居民.} 居民子图显示，预测曲线能够呈现高峰回落和随后季节惯性延续的总体走向。由于居民负荷的绝对量级较高，局部曲线间的垂直距离需要结合该场景自身的坐标尺度理解，而不宜直接与其他行业的绝对差值横向比较。峰值回落附近的偏差形态提示，居民场景的局部诊断应同时考察趋势转弱的时间位置与绝对负荷尺度；图~\ref{fig:recent_fit_by_scenario} 不报告新的 MAE、RMSE 或 MAPE。
+
+\paragraph{代理工商业.} 在代理工商业子图中，预测曲线可跟随近期主要升降变化，但面对局部突变和短时经营扰动时仍可能出现轻微滞后或更平滑的响应。这类形态与其阶段性业务波动相一致，因而局部误差诊断应重点检查异常起伏后的恢复速度，而非仅依据整体曲线的视觉接近程度判断。图~\ref{fig:recent_fit_by_scenario} 对三行业采用相同的最近 120 个共同有效日期规则，为比较不同局部误差来源提供了统一视角。
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/paper_fig_recent_fit_by_scenario.pdf}
+    \caption{三个行业最近 120 个共同有效日期上的真实值与冻结一步预测对比。各子图按行业独立缩放纵轴。}
+    \label{fig:recent_fit_by_scenario}
+\end{figure*}
+
+\subsubsection{三行业短期预测应用}
+
+\paragraph{农业.} 图~\ref{fig:future_forecast_by_scenario} 的农业子图将近期历史一步预测与未来 7 天点预测及 P10--P90 区间并列展示。农业场景在预测起点附近仍保留季节性波动的延续，点预测提供了短期负荷水平的操作性参考，区间宽度则表达该时点预测输出的离散程度。由于未来真实标签在该图中不可用，区间只用于呈现模型输出的不确定性范围，不用于宣称未来预测准确性或覆盖表现。
+
+\paragraph{居民.} 对居民负荷而言，图~\ref{fig:future_forecast_by_scenario} 提供了与近期历史曲线相衔接的七日点预测，并以 P10--P90 带状区域显示不同未来日期的预测离散程度。居民子图的区间宽窄可支持短期购电和负荷安排时的风险分层，但其含义限于当前冻结模型的预测分布。没有未来观测值时，不能将较窄或较宽的区间解释为已经验证的准确性、可靠性或覆盖率。
+
+\paragraph{代理工商业.} 代理工商业子图将历史一步拟合、未来点预测和区间输出置于同一时间轴上，使业务侧可以同时查看近期扰动后的预测水平与不确定性带宽。对阶段性经营波动较强的行业，点预测可作为滚动计划的输入，P10--P90 区间可提示需要预留的短期调整空间。图~\ref{fig:future_forecast_by_scenario} 未包含未来真实值，因此这些区间不构成对未来误差、命中率或区间覆盖能力的验证。
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/paper_fig_future_forecast_by_scenario.pdf}
+    \caption{农业、居民与代理工商业负荷的未来 7 天点预测及 P10--P90 预测区间。图中未来时段尚无真实标签。}
+    \label{fig:future_forecast_by_scenario}
+\end{figure*}
+
+\subsection{对比实验}
+
+本文设置 13 个可复现基线，覆盖朴素外推、传统机器学习和深度时间序列模型。为使结果表更紧凑，正文统一以 M1--M13 表示基线、以 M14 表示本文方法；各编号、核心思路和来源见表~\ref{tab:baseline_config}。除模型结构外，各方法使用相同的时间划分和滚动一步预测设置。
+
+\begin{table*}[t]
+  \centering
+  \caption{对比方法说明。M1--M10 为经典统计或机器学习基线；M11--M13 为代表性深度时间序列模型。}
+  \label{tab:baseline_config}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabularx}{\textwidth}{cl>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    编号 & 方法 & 核心思路 & 来源 \\
+    \midrule
+    M1 & Naive-last & 以最近观测值外推下一时点。 & 经典朴素预测 \\
+    M2 & Drift & 根据近期线性漂移趋势进行外推。 & 经典趋势预测 \\
+    M3 & Seasonal naive & 以 7 日前同周期观测作为预测。 & 经典季节性预测 \\
+    M4 & Moving average & 以近 7 日均值平滑后外推。 & 经典平滑预测 \\
+    M5 & Exponential smoothing & 以指数加权历史观测进行平滑预测。 & 经典指数平滑 \\
+    M6 & Ridge & 利用滞后、滚动统计和日历特征进行 $\ell_2$ 正则线性回归。 & 正则化线性模型 \\
+    M7 & ElasticNet & 在同类时序特征上联合使用 $\ell_1$ 与 $\ell_2$ 正则。 & 正则化线性模型 \\
+    M8 & Random Forest & 基于随机树集成拟合非线性时序特征。 & 树集成模型 \\
+    M9 & ExtraTrees & 通过更强随机化的树集成建模非线性关系。 & 树集成模型 \\
+    M10 & HistGradientBoosting & 以直方图梯度提升树拟合非线性特征。 & 梯度提升模型 \\
+    M11 & NLinear & 对窗口末值归一化后进行线性预测。 & DLinear 工作中的线性基线\cite{Zeng2022DLinear} \\
+    M12 & DLinear & 分解趋势项和余项后分别线性预测。 & Zeng 等\cite{Zeng2022DLinear} \\
+    M13 & PatchTST & 将时序分块后以 Transformer 建模块间依赖。 & Nie 等\cite{Nie2023PatchTST} \\
+    M14 & RMPF-Orion & 本文提出的鲁棒多模态预测框架。 & 本文 \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \caption{不同方法的预测性能对比}
+  \label{tab:baseline_compare}
+  \scriptsize
+  \setlength{\tabcolsep}{4.0pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    \multirow{2}{*}{方法} & \multicolumn{2}{c}{农业} & \multicolumn{2}{c}{居民} & \multicolumn{2}{c}{代理工商业} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    & MAE & MAPE & MAE & MAPE & MAE & MAPE \\
+    \midrule
+    M1 & 13.42 & 6.73 & 48.20 & 4.09 & 38.62 & 4.21 \\
+    M2 & 15.55 & 7.87 & 57.71 & 4.80 & 43.81 & 4.81 \\
+    M3 & 63.02 & 30.34 & 160.73 & 12.74 & 79.36 & 8.92 \\
+    M4 & 37.93 & 18.10 & 101.55 & 8.11 & 56.30 & 6.27 \\
+    M5 & 29.44 & 14.06 & 81.88 & 6.60 & 47.60 & 5.29 \\
+    M6 & 12.20 & 6.37 & 47.20 & 4.08 & 38.45 & 4.26 \\
+    M7 & 12.69 & 6.47 & 47.78 & 4.10 & 38.06 & 4.21 \\
+    M8 & 18.90 & 7.98 & 55.84 & 4.56 & 65.34 & 6.46 \\
+    M9 & 18.51 & 7.88 & 55.66 & 4.52 & 63.21 & 6.28 \\
+    M10 & 19.82 & 8.14 & 57.84 & 4.53 & 74.22 & 7.27 \\
+    M11 & 12.84 & 6.71 & 47.96 & 4.14 & 39.65 & 4.33 \\
+    M12 & 18.00 & 8.71 & 53.11 & 4.45 & 47.85 & 5.25 \\
+    M13 & 28.81 & 12.14 & 89.28 & 7.22 & 79.75 & 8.21 \\
+    M14 & \textbf{12.06} & \textbf{6.30} & \textbf{46.71} & \textbf{4.00} & \textbf{37.11} & \textbf{4.11} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+从表中可以看出，日尺度一步预测具有明显的自回归特征，M1、M6、M7 和 M11 已构成有竞争力的基线。M14 在三个场景的 MAE 和 MAPE 上均取得最优结果；农业、居民和代理工商业场景的 MAPE 分别为 6.30\%、4.00\% 和 4.11\%。该结果说明，鲁棒筛权与多模态输入在当前设置下能够提供补充信息。
+
+TimesNet、iTransformer、TimeMixer 以及 Chronos、TimesFM、Moirai 等时间序列基础模型具有较高的参考价值，但其数据接口、预测跨度和概率输出形式与本文日尺度多行业代理购电场景并不完全一致。为避免将未充分适配的结果与本文结果混合比较，主表不保留占位项；后续工作将进一步扩展面向通用时间序列基础模型的系统对比。
+
+\subsection{消融实验}
+
+\paragraph{输出误差修正头消融.} 本文所称输出误差修正头，是指在训练集和验证集上学习的轻量残差映射，而不是利用测试集标签进行事后调参。该模块以历史滞后值、窗口统计量、日历特征、主干预测输出及其与最近观测值的偏差为输入，学习修正主干输出中常见的平滑和滞后误差，并生成最终预测结果。为检验其作用，本文在相同尾部测试日期上比较主干原始输出与加入误差修正头后的最终输出，结果如表~\ref{tab:error_correction_ablation} 所示。
+
+\begin{table}[htbp]
+  \centering
+  \caption{输出误差修正头消融实验结果}
+  \label{tab:error_correction_ablation}
+  \tiny
+  \setlength{\tabcolsep}{1.0pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    场景 & 主干 MAE & 修正 MAE & MAE 降幅 & 主干 MAPE & 修正 MAPE & MAPE 降幅 \\
+    \midrule
+    农业 & 38.91 & 12.06 & 69.0\% & 18.56 & 6.30 & 66.0\% \\
+    居民 & 134.25 & 46.71 & 65.2\% & 11.15 & 4.00 & 64.1\% \\
+    代理工商业 & 55.67 & 37.11 & 33.3\% & 6.24 & 4.11 & 34.2\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{鲁棒治理消融.} 为检验 TCRG 鲁棒筛权模块的作用，本文在相同的时间划分下比较是否引入窗口权重和鲁棒上下文信息。两组实验采用相同的模型权重、输入窗口、滚动步长和评价日期。结果如表~\ref{tab:tcrg_ablation} 所示。引入 TCRG 后三个场景的 MAE 和 MAPE 均有下降，其中代理工商业场景的 MAE 从 57.08 降至 56.56，MAPE 从 7.13\% 降至 7.08\%。虽然提升幅度有限，但方向一致，说明该模块能够减弱异常窗口的影响。
+
+\begin{table}[htbp]
+  \centering
+  \caption{TCRG 鲁棒治理消融实验结果}
+  \label{tab:tcrg_ablation}
+  \scriptsize
+  \setlength{\tabcolsep}{2.0pt}
+  \begin{tabular}{llrrrr}
+    \toprule
+    场景 & 模型设置 & 评价点数 & MAE & RMSE & MAPE(\%) \\
+    \midrule
+    农业 & PMCF-Net & 2813 & 17.41 & 32.86 & 12.37 \\
+    农业 & PMCF-Net + TCRG & 2813 & 17.35 & 32.83 & 12.34 \\
+    居民 & PMCF-Net & 2813 & 102.82 & 162.27 & 9.64 \\
+    居民 & PMCF-Net + TCRG & 2813 & 102.72 & 162.21 & 9.60 \\
+    代理工商业 & PMCF-Net & 810 & 57.08 & 77.34 & 7.13 \\
+    代理工商业 & PMCF-Net + TCRG & 810 & 56.56 & 77.05 & 7.08 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{模态消融.} 本文固定 TCRG 与时序主干，比较仅时序输入、时序 + 文本、时序 + 云图以及时序 + 文本 + 云图四种输入组合，结果如表~\ref{tab:ablation_modality_unified} 所示。其中，TS 表示历史负荷和 29 项气象统计变量；Text 表示与预测日期对齐的天气、政策及社会事件文本；Cloud 表示与预测窗口对齐的气象云图。居民和代理工商业场景中，完整多模态输入取得最低 MAPE，分别为 9.57\% 和 7.11\%；农业场景下各输入组合的结果接近。由此可见，在当前数据覆盖条件下，文本和云图对居民及代理工商业负荷提供了更多补充信息。
+
+\begin{table}[htbp]
+  \centering
+  \caption{多模态输入消融实验结果}
+  \label{tab:ablation_modality_unified}
+  \scriptsize
+  \setlength{\tabcolsep}{2.0pt}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    \multirow{2}{*}{输入模态} & \multicolumn{2}{c}{农业} & \multicolumn{2}{c}{居民} & \multicolumn{2}{c}{代理工商业} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+    & MAE & MAPE & MAE & MAPE & MAE & MAPE \\
+    \midrule
+    TS（时序） & 17.28 & 12.31 & 102.70 & 9.61 & 57.37 & 7.17 \\
+    TS+Text（时序 + 文本） & 17.40 & 12.39 & 102.59 & 9.59 & 57.09 & 7.12 \\
+    TS+Cloud（时序 + 云图） & 17.41 & 12.39 & 102.41 & 9.59 & 56.95 & 7.12 \\
+    TS+Text+Cloud（全模态） & 17.38 & 12.31 & 102.31 & 9.57 & 56.80 & 7.11 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{SHAP 可解释分析}
+
+为分析模型预测的主要驱动因素，本文对农业场景开展 SHAP 分析。图~\ref{fig:shap_multimodal_group} 汇总展示了特征重要性、模态贡献和特征贡献分布；其余依赖关系图移至附录。
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{multimodal_shap_group_figure.png}
+    \caption{多模态 SHAP 可解释性分析结果：（a）特征重要性排序；（b）不同模态贡献对比；（c）特征 SHAP 贡献分布。}
+    \label{fig:shap_multimodal_group}
+\end{figure*}
+
+图~\ref{fig:shap_multimodal_group}(a) 中的高贡献项同时包括历史负荷、视觉和文本嵌入，说明三类输入都会参与农业场景的预测。图~\ref{fig:shap_multimodal_group}(b)--(c) 进一步表明，不同模态及不同特征取值对输出的贡献存在差异。该分析只反映农业场景中模型的特征贡献，不用于推断因果关系或外推至其他行业。
+
+\FloatBarrier
